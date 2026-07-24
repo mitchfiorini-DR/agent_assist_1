@@ -28,7 +28,7 @@ export function ChatError({ error, createdAt, testId = 'chat-error-message' }: C
           <span className="mn-label text-destructive">{t('Error')}</span>
           <span className="caption-01">{date.toLocaleTimeString()}</span>
         </div>
-        <div className="body break-words whitespace-pre-wrap text-destructive">{error}</div>
+        <div className="body break-words text-pretty whitespace-pre-line text-destructive">{error}</div>
       </div>
     </div>
   );

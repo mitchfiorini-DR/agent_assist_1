@@ -541,6 +541,23 @@ if idp_agent_id:
     pulumi.info(f"Configured with IDP_AGENT_ID: {idp_agent_id}")
 
 
+APPLICATION_ID_PARAM: Final[str] = "APPLICATION_ID"
+application_id = (
+    os.environ.get("DATAROBOT_APPLICATION_ID")
+    or os.environ.get(APPLICATION_ID_PARAM)
+    or ""
+).strip()
+if application_id:
+    agent_runtime_parameter_values.append(
+        pulumi_datarobot.CustomModelRuntimeParameterValueArgs(
+            key=APPLICATION_ID_PARAM,
+            type="string",
+            value=application_id,
+        ),
+    )
+    pulumi.info(f"Configured agent with APPLICATION_ID: {application_id}")
+
+
 PRIVATE_JWK_PARAM: Final[str] = "IDP_AGENT_PRIVATE_KEY_JWK"
 private_jwk = os.environ.get(PRIVATE_JWK_PARAM)
 if private_jwk:

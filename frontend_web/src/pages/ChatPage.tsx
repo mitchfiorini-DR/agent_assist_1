@@ -1,8 +1,10 @@
 'use client';
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { v4 as uuid } from 'uuid';
+import { Bot, Loader2, Sparkles } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 import {
   Chat,
   useChatScroll,
@@ -26,6 +28,9 @@ import {
 import { type MessageResponse } from '@/api/chat/types';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMainLayout } from '@/components/block/chat/main-layout-context';
+import { ChatSuggestions } from '@/components/atp/chat-suggestions';
+import { Separator } from '@/components/ui/separator';
+import { consumeChatPrompt } from '@/lib/atp-chat-prompt';
 
 const initialMessages: MessageResponse[] = [
   {
@@ -36,7 +41,7 @@ const initialMessages: MessageResponse[] = [
       parts: [
         {
           type: 'text',
-          text: `Hello!`,
+          text: `Hello — I'm your **ATP analysis assistant**. Upload a CSV on the Dashboard, then ask me about fulfillment errors, transfer recommendations, or draft action emails.`,
         },
       ],
     },
@@ -44,14 +49,6 @@ const initialMessages: MessageResponse[] = [
     type: 'initial',
   },
 ];
-
-export interface ChatPageContentProps {
-  chatId: string;
-  hasChat: boolean;
-  isNewChat: boolean;
-  isLoadingChats: boolean;
-  addChatHandler: () => void;
-}
 
 export function ChatImplementation({ chatId }: { chatId: string }) {
   const {
@@ -65,78 +62,111 @@ export function ChatImplementation({ chatId }: { chatId: string }) {
     isAgentRunning,
   } = useChatContext();
 
+  const pendingPromptSent = useRef(false);
+  useEffect(() => {
+    if (pendingPromptSent.current || isLoadingHistory || isAgentRunning) {
+      return;
+    }
+    const prompt = consumeChatPrompt(chatId);
+    if (!prompt) {
+      return;
+    }
+    pendingPromptSent.current = true;
+    void sendTextMessage(prompt);
+  }, [chatId, isLoadingHistory, isAgentRunning, sendTextMessage]);
+
   const { scrollContainerRef, onChatScroll } = useChatScroll({
     chatId,
     events: combinedEvents,
   });
 
-  // Example for a tool with a handler
-  // useAgUiTool({
-  //   name: 'alert',
-  //   description: 'Action. Display an alert to the user',
-  //   handler: ({ message }) => alert(message),
-  //   parameters: z.object({
-  //     message: z
-  //       .string()
-  //       .describe('The message that will be displayed to the user'),
-  //   }),
-  //   background: false,
-  // });
-  //
-  // Example for a custom UI widget
-  //
-  // useAgUiTool({
-  //   name: 'weather',
-  //   description: 'Widget. Displays weather result to user',
-  //   render: ({ args }) => {
-  //     return <WeatherWidget {...args} />;
-  //   },
-  //   parameters: z.object({
-  //     temperature: z.number(),
-  //     feelsLike: z.number(),
-  //     humidity: z.number(),
-  //     windSpeed: z.number(),
-  //     windGust: z.number(),
-  //     conditions: z.string(),
-  //     location: z.string(),
-  //   }),
-  // });
+  const messageCount = useMemo(
+    () => combinedEvents.filter(isMessageStateEvent).length,
+    [combinedEvents]
+  );
+  const showSuggestions = !isLoadingHistory && messageCount <= 1;
 
   return (
     <Chat initialMessages={initialMessages}>
-      <ScrollArea
-        className="mb-5 min-h-0 w-full flex-1"
-        scrollViewportRef={scrollContainerRef}
-        onWheel={onChatScroll}
-      >
-        <div className="w-full justify-self-center">
-          <ChatMessages isLoading={isLoadingHistory} messages={combinedEvents} chatId={chatId}>
-            {combinedEvents &&
-              combinedEvents.map(m => {
-                if (isErrorStateEvent(m)) {
-                  return <ChatError key={m.value.id} {...m.value} />;
-                }
-                if (isMessageStateEvent(m)) {
-                  return <ChatMessageMemo key={m.value.id} {...m.value} />;
-                }
-                if (isStepStateEvent(m)) {
-                  return <StepEvent key={m.value.id} {...m.value} />;
-                }
-                if (isThinkingEvent(m)) {
-                  return <ThinkingEvent key={m.type} />;
-                }
-              })}
-          </ChatMessages>
-          <ChatProgress progress={progress || {}} deleteProgress={deleteProgress} />
-        </div>
-      </ScrollArea>
+      <div className="flex h-full min-h-0 flex-1 flex-col">
+        <header className="shrink-0 border-b bg-gradient-to-r from-muted/40 via-background to-muted/20 px-6 py-4">
+          <div className="mx-auto flex w-full max-w-3xl items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <div className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-lg">
+                  <Bot className="size-4" />
+                </div>
+                <h1 className="text-lg font-semibold tracking-tight">ATP Assistant</h1>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                Ask about flagged orders, resolution paths, and operations emails.
+              </p>
+            </div>
+            {isAgentRunning ? (
+              <Badge variant="secondary" className="gap-1.5">
+                <Loader2 className="size-3 animate-spin" />
+                Analyzing
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="gap-1.5">
+                <Sparkles className="size-3" />
+                Ready
+              </Badge>
+            )}
+          </div>
+        </header>
 
-      <ChatTextInput
-        userInput={userInput}
-        setUserInput={setUserInput}
-        onSubmit={sendTextMessage}
-        runningAgent={isAgentRunning}
-      />
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <ScrollArea
+            className="h-full"
+            scrollViewportRef={scrollContainerRef}
+            onWheel={onChatScroll}
+          >
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 pb-8 md:px-6">
+              <ChatMessages isLoading={isLoadingHistory} messages={combinedEvents} chatId={chatId}>
+                {combinedEvents &&
+                  combinedEvents.map(m => {
+                    if (isErrorStateEvent(m)) {
+                      return <ChatError key={m.value.id} {...m.value} />;
+                    }
+                    if (isMessageStateEvent(m)) {
+                      return <ChatMessageMemo key={m.value.id} {...m.value} />;
+                    }
+                    if (isStepStateEvent(m)) {
+                      return <StepEvent key={m.value.id} {...m.value} />;
+                    }
+                    if (isThinkingEvent(m)) {
+                      return <ThinkingEvent key={m.type} />;
+                    }
+                  })}
+              </ChatMessages>
+              <ChatProgress progress={progress || {}} deleteProgress={deleteProgress} />
+              {showSuggestions ? (
+                <ChatSuggestions
+                  disabled={isAgentRunning}
+                  onSelect={prompt => void sendTextMessage(prompt)}
+                />
+              ) : null}
+            </div>
+          </ScrollArea>
+        </div>
+
+        <div className="bg-muted/20 shrink-0 border-t px-4 py-4 md:px-6">
+          <div className="mx-auto w-full max-w-3xl space-y-2">
+            <p className="text-muted-foreground text-xs">
+              Press Enter to send · Shift+Enter for a new line
+            </p>
+            <div className="bg-background rounded-xl border p-2 shadow-sm">
+              <ChatTextInput
+                userInput={userInput}
+                setUserInput={setUserInput}
+                onSubmit={sendTextMessage}
+                runningAgent={isAgentRunning}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
     </Chat>
   );
 }
@@ -151,10 +181,12 @@ export const ChatPage: React.FC = () => {
 
   if (isLoadingChats) {
     return (
-      <div className="flex w-full flex-1 flex-col space-y-4 p-4">
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-20 w-full" />
+      <div className="flex h-full flex-1 flex-col gap-4 p-6">
+        <Skeleton className="h-14 w-full max-w-3xl" />
+        <Separator />
+        <Skeleton className="h-24 w-full max-w-3xl" />
+        <Skeleton className="h-24 w-full max-w-3xl" />
+        <Skeleton className="h-24 w-full max-w-3xl" />
       </div>
     );
   }
@@ -164,13 +196,15 @@ export const ChatPage: React.FC = () => {
   }
 
   return (
-    <ChatProvider
-      chatId={chatId}
-      runInBackground={true}
-      isNewChat={isNewChat}
-      refetchChats={refetchChats}
-    >
-      <ChatImplementation chatId={chatId} />
-    </ChatProvider>
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <ChatProvider
+        chatId={chatId}
+        runInBackground={true}
+        isNewChat={isNewChat}
+        refetchChats={refetchChats}
+      >
+        <ChatImplementation chatId={chatId} />
+      </ChatProvider>
+    </div>
   );
 };

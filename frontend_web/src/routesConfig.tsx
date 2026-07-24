@@ -3,6 +3,9 @@ import { lazy } from 'react';
 import { Navigate } from 'react-router-dom';
 import { SettingsLayout } from './pages/SettingsLayout';
 import { ChatPage } from './pages/ChatPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { RecordsPage } from './pages/RecordsPage';
+import { ResolutionPage } from './pages/ResolutionPage';
 import { EmptyStatePage } from './pages/EmptyState.tsx';
 import { MainLayout } from './pages/MainLayoutWithChatList';
 
@@ -13,14 +16,18 @@ export const appRoutes = [
   {
     element: <MainLayout />,
     children: [
+      { path: '/', element: <Navigate to={PATHS.DASHBOARD} replace /> },
+      { path: PATHS.DASHBOARD, element: <DashboardPage /> },
+      { path: PATHS.RECORDS, element: <RecordsPage /> },
       { path: PATHS.CHAT_EMPTY, element: <EmptyStatePage /> },
       { path: PATHS.CHAT, element: <ChatPage /> },
+      { path: PATHS.RESOLUTION, element: <ResolutionPage /> },
       {
         path: PATHS.SETTINGS.ROOT,
         element: <SettingsLayout />,
         children: [{ path: 'sources', element: <Navigate to={PATHS.SETTINGS.ROOT} replace /> }],
       },
-      { path: '*', element: <Navigate to={PATHS.CHAT_EMPTY} replace /> },
+      { path: '*', element: <Navigate to={PATHS.DASHBOARD} replace /> },
     ],
   },
 ];

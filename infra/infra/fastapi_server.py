@@ -166,6 +166,39 @@ def _prep_metadata_yaml(
     )
 
 
+def _bundle_core_package_files(
+    bundled_names: set[str],
+) -> list[tuple[str, str]]:
+    """Bundle the shared core package into fastapi_server as core/.
+
+    fastapi_server/core is a symlink to ../core/src/core. That symlink is often
+    broken in codespaces or partial uploads, so we always copy the real files.
+    """
+    core_package_path = project_dir.parent / "core" / "src" / "core"
+    if not core_package_path.is_dir():
+        pulumi.warn(
+            f"Shared core package not found at {core_package_path}; "
+            "custom app may fail to import core at runtime."
+        )
+        return []
+
+    extra_files: list[tuple[str, str]] = []
+    for dirpath, _dirnames, filenames in os.walk(core_package_path):
+        for filename in filenames:
+            file_path = os.path.join(dirpath, filename)
+            rel_in_core = os.path.relpath(file_path, core_package_path)
+            bundle_name = f"core/{rel_in_core}".replace(os.sep, "/")
+            if bundle_name in bundled_names:
+                continue
+            if any(
+                exclude_pattern.match(bundle_name) for exclude_pattern in EXCLUDE_PATTERNS
+            ):
+                continue
+            extra_files.append((os.path.abspath(file_path), bundle_name))
+            bundled_names.add(bundle_name)
+    return extra_files
+
+
 def get_fastapi_server_app_files(
     runtime_parameter_values: Sequence[
         pulumi_datarobot.ApplicationSourceRuntimeParameterValueArgs
@@ -202,6 +235,8 @@ def get_fastapi_server_app_files(
             exclude_pattern.match(file_name) for exclude_pattern in EXCLUDE_PATTERNS
         )
     ]
+    bundled_names = {file_name for _, file_name in source_files}
+    source_files.extend(_bundle_core_package_files(bundled_names))
     return source_files
 
 

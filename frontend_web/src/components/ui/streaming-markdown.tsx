@@ -29,7 +29,7 @@ export const MARKDOWN_COMPONENTS: Components = {
     </ol>
   ),
   li: ({ children, node, ...props }) => (
-    <li className="my-1" {...props}>
+    <li className="my-1 break-words text-pretty" {...props}>
       {children}
     </li>
   ),
@@ -59,7 +59,7 @@ export const MARKDOWN_COMPONENTS: Components = {
     </Heading>
   ),
   p: ({ children, node, ...props }) => (
-    <p className="body leading-relaxed" {...props}>
+    <p className="body leading-relaxed break-words text-pretty" {...props}>
       {children}
     </p>
   ),
@@ -166,7 +166,7 @@ export function StreamingMarkdown({
   }
 
   return (
-    <div className={className}>
+    <div className={cn('break-words text-pretty', className)}>
       <Streamdown
         plugins={plugins}
         controls={controlsConfig}

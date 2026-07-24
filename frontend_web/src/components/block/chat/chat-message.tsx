@@ -265,12 +265,7 @@ function ChatMessageContent({
         <div className="mb-1 flex items-center gap-2">
           <span className="mn-label capitalize">{role}</span>
         </div>
-        <div
-          className={`
-            overflow-hidden body text-wrap break-words
-            [line-break:anywhere]
-          `}
-        >
+        <div className="body min-w-0 overflow-hidden text-pretty break-words">
           {content.parts.map((part, i) => (
             <UniversalContentPart key={i} part={part} />
           ))}

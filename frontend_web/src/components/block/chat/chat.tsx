@@ -5,6 +5,7 @@ import { ChatProgress } from './chat-progress';
 import { useChatContext } from '@/components/block/chat/hooks/use-chat-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { type MessageResponse, type ChatStateEvent } from './types';
+import { cn } from '@/lib/utils';
 
 export type ChatProps = {
   initialMessages?: MessageResponse[];
@@ -34,21 +35,65 @@ export function useChatScroll({
   };
 
   useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !enabled) {
+      return;
+    }
+    const handleScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+      shouldAutoscrollRef.current = distanceFromBottom <= THRESHOLD;
+    };
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    return () => el.removeEventListener('scroll', handleScroll);
+  }, [enabled, chatId, events.length]);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !enabled) {
+      return;
+    }
+    const content = el.firstElementChild;
+    if (!content) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (shouldAutoscrollRef.current) {
+        el.scrollTop = el.scrollHeight;
+      }
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [enabled, chatId]);
+
+  useEffect(() => {
     if (!enabled) {
       return;
     }
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+    const el = scrollContainerRef.current;
+    if (!el) {
+      return;
     }
+    const scrollToBottom = () => {
+      el.scrollTop = el.scrollHeight;
+    };
+    scrollToBottom();
+    requestAnimationFrame(scrollToBottom);
   }, [chatId, enabled]);
 
   useEffect(() => {
     if (!enabled) {
       return;
     }
-    if (scrollContainerRef.current && shouldAutoscrollRef.current) {
-      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+    if (!scrollContainerRef.current || !shouldAutoscrollRef.current) {
+      return;
     }
+    const el = scrollContainerRef.current;
+    const scrollToBottom = () => {
+      el.scrollTop = el.scrollHeight;
+    };
+    scrollToBottom();
+    requestAnimationFrame(scrollToBottom);
   }, [events, enabled]);
 
   return { scrollContainerRef, onChatScroll };
@@ -80,7 +125,12 @@ export function Chat({ initialMessages, children }: ChatProps) {
   });
 
   return (
-    <div className="flex size-full min-w-0 flex-col gap-4 p-2">
+    <div
+      className={cn(
+        'flex min-h-0 min-w-0 flex-col',
+        children ? 'h-full flex-1' : 'size-full gap-4 p-2'
+      )}
+    >
       {children || (
         <>
           <ScrollArea
